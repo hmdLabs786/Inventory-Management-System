@@ -1,0 +1,81 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Inventory item details",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "sku": { "type": "string" },
+        "category": { "type": "string" },
+        "currentStock": { "type": "integer" },
+        "minStockLevel": { "type": "integer" },
+        "price": { "type": "number" },
+        "unit": { "type": "string" },
+        "updatedAt": { "type": "integer" },
+        "description": { "type": "string" },
+        "imageUrl": { "type": "string" }
+      },
+      "required": ["name", "sku", "category", "currentStock", "minStockLevel", "price", "unit", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Stock Transaction",
+      "description": "Recording of stock changes",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "type": { "type": "string", "enum": ["in", "out"] },
+        "quantity": { "type": "integer" },
+        "timestamp": { "type": "integer" },
+        "reason": { "type": "string" }
+      },
+      "required": ["productId", "type", "quantity", "timestamp", "reason"]
+    },
+    "Alert": {
+      "title": "Inventory Alert",
+      "description": "Stock status alerts",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "type": { "type": "string", "enum": ["low_stock", "out_of_stock", "prediction_alert"] },
+        "message": { "type": "string" },
+        "timestamp": { "type": "integer" },
+        "status": { "type": "string", "enum": ["unread", "read", "dismissed"] }
+      },
+      "required": ["productId", "productName", "type", "message", "timestamp", "status"]
+    },
+    "Prediction": {
+      "title": "Demand Prediction",
+      "description": "AI-generated demand insights",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "suggestedQuantity": { "type": "integer" },
+        "confidence": { "type": "number" },
+        "predictedOutageDate": { "type": "integer" },
+        "reasoning": { "type": "string" },
+        "timestamp": { "type": "integer" }
+      },
+      "required": ["productId", "suggestedQuantity", "confidence", "predictedOutageDate", "reasoning", "timestamp"]
+    }
+  },
+  "firestore": {
+    "products": {
+      "schema": "Product",
+      "description": "Main product inventory"
+    },
+    "transactions": {
+      "schema": "Transaction",
+      "description": "History of stock movements"
+    },
+    "alerts": {
+      "schema": "Alert",
+      "description": "Real-time inventory notifications"
+    },
+    "predictions": {
+      "schema": "Prediction",
+      "description": "Demand intelligence records"
+    }
+  }
+}

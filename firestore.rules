@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Product updates
+    function isValidProduct(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.sku is string && data.sku.size() > 0 && data.sku.size() <= 64 &&
+             data.category is string &&
+             data.currentStock is int &&
+             data.minStockLevel is int &&
+             data.price is number &&
+             data.unit is string &&
+             data.updatedAt is int;
+    }
+
+    match /products/{productId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidProduct(incoming());
+      allow update: if isSignedIn() && isValidProduct(incoming()) && (
+        // Stock adjustment
+        incoming().diff(existing()).affectedKeys().hasOnly(['currentStock', 'updatedAt']) ||
+        // Full edit (should ideally be restricted further if multiple roles exist)
+        incoming().diff(existing()).affectedKeys().hasAny(['name', 'sku', 'category', 'minStockLevel', 'price', 'unit', 'description', 'imageUrl', 'updatedAt'])
+      );
+      allow delete: if isSignedIn(); // In a production app, maybe only admin
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && 
+                    incoming().productId is string && 
+                    incoming().type in ['in', 'out'] &&
+                    incoming().quantity is int &&
+                    incoming().timestamp is int;
+    }
+
+    match /alerts/{alertId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn(); // Simplified for now, usually system triggered or by managers
+    }
+
+    match /predictions/{predictionId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+    }
+  }
+}

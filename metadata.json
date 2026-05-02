@@ -1,0 +1,6 @@
+{
+  "name": "StockFlow AI",
+  "description": "Intelligent inventory management system with real-time tracking, low-stock alerts, and Gemini-powered demand prediction.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
