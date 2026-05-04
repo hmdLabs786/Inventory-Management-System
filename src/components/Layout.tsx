@@ -5,18 +5,19 @@
 
 import React from 'react';
 import { LayoutDashboard, Package, AlertTriangle, TrendingUp, LogOut } from 'lucide-react';
-import { auth } from '../lib/firebase';
-import { signOut } from 'firebase/auth';
 import { cn } from '../lib/utils';
+
+import { User } from '../types';
 
 interface LayoutProps {
   children: React.ReactNode;
   activeTab: string;
   setActiveTab: (tab: string) => void;
+  user: User | null;
+  onLogout: () => void;
 }
 
-export default function Layout({ children, activeTab, setActiveTab }: LayoutProps) {
-  const handleSignOut = () => signOut(auth);
+export default function Layout({ children, activeTab, setActiveTab, user, onLogout }: LayoutProps) {
 
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -61,20 +62,24 @@ export default function Layout({ children, activeTab, setActiveTab }: LayoutProp
 
         <div className="mt-auto p-6 border-t border-slate-800 bg-slate-900/50 backdrop-blur-sm">
           <div className="flex items-center gap-3 mb-6 px-1">
-            <div className="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-sm font-bold text-slate-300">
-              {auth.currentUser?.email?.[0].toUpperCase()}
+            <div className="w-10 h-10 rounded-full bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center text-sm font-bold text-slate-300">
+              {user?.photoURL ? (
+                <img src={user.photoURL} alt="" />
+              ) : (
+                user?.displayName?.[0]?.toUpperCase() || '?'
+              )}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs text-slate-500">Warehouse Mgr.</p>
-              <p className="text-sm text-white font-medium truncate">{auth.currentUser?.email?.split('@')[0]}</p>
+              <p className="text-xs text-slate-500">Warehouse Node</p>
+              <p className="text-sm text-white font-medium truncate">{user?.displayName || 'Anonymous'}</p>
             </div>
           </div>
           <button 
-            onClick={handleSignOut}
+            onClick={onLogout}
             className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-all font-medium text-sm"
           >
             <LogOut className="w-4 h-4" />
-            Sign Out
+            Terminate Session
           </button>
         </div>
       </aside>

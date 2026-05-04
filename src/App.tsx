@@ -8,9 +8,9 @@ import {
   collection, onSnapshot, query, orderBy, addDoc, 
   updateDoc, doc, deleteDoc, writeBatch, serverTimestamp 
 } from 'firebase/firestore';
-import { signInWithPopup, GoogleAuthProvider, onAuthStateChanged } from 'firebase/auth';
+import { signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signInAnonymously, signOut } from 'firebase/auth';
 import { db, auth, OperationType, handleFirestoreError } from './lib/firebase';
-import { Product, StockTransaction, InventoryAlert, PredictionData } from './types';
+import { Product, StockTransaction, InventoryAlert, PredictionData, User } from './types';
 import { predictDemand } from './lib/ai';
 import Layout from './components/Layout';
 import Dashboard from './components/Dashboard';
@@ -21,7 +21,10 @@ import { ProductModal, AdjustModal } from './components/Modals';
 import { Package, Lock } from 'lucide-react';
 
 export default function App() {
-  const [user, setUser] = useState(auth.currentUser);
+  const [user, setUser] = useState<User | null>(() => {
+    const saved = localStorage.getItem('dummy_user');
+    return saved ? JSON.parse(saved) : null;
+  });
   const [activeTab, setActiveTab] = useState('dashboard');
   const [products, setProducts] = useState<Product[]>([]);
   const [transactions, setTransactions] = useState<StockTransaction[]>([]);
@@ -44,7 +47,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    return onAuthStateChanged(auth, (u) => setUser(u));
+    // We no longer rely on Firebase Auth for the UI state
   }, []);
 
   useEffect(() => {
@@ -82,9 +85,43 @@ export default function App() {
     };
   }, [user]);
 
-  const handleLogin = () => {
-    const provider = new GoogleAuthProvider();
-    signInWithPopup(auth, provider);
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    const name = formData.get('name') as string;
+    if (!name.trim()) return;
+
+    try {
+      // Sign in anonymously to appease Firebase security rules if needed
+      await signInAnonymously(auth);
+      
+      const dummyUser: User = {
+        uid: auth.currentUser?.uid || 'dummy-' + Math.random().toString(36).substr(2, 9),
+        displayName: name,
+        email: `${name.toLowerCase().replace(/\s+/g, '.')}@example.test`,
+        photoURL: `https://api.dicebear.com/7.x/avataaars/svg?seed=${name}`
+      };
+      
+      setUser(dummyUser);
+      localStorage.setItem('dummy_user', JSON.stringify(dummyUser));
+    } catch (error) {
+      console.error("Auth error:", error);
+      // Fallback to dummy only if anonymous sign-in fails
+      const dummyUser: User = {
+        uid: 'dummy-' + Math.random().toString(36).substr(2, 9),
+        displayName: name,
+        email: `${name.toLowerCase().replace(/\s+/g, '.')}@example.test`,
+        photoURL: `https://api.dicebear.com/7.x/avataaars/svg?seed=${name}`
+      };
+      setUser(dummyUser);
+      localStorage.setItem('dummy_user', JSON.stringify(dummyUser));
+    }
+  };
+
+  const handleLogout = () => {
+    signOut(auth).catch(() => {}); // Sign out from anonymous session if it exists
+    setUser(null);
+    localStorage.removeItem('dummy_user');
   };
 
   const handleSaveProduct = async (data: Partial<Product>) => {
@@ -222,20 +259,32 @@ export default function App() {
           <h1 className="text-4xl font-black mb-2 tracking-tighter text-slate-900">STOCKFLOW AI</h1>
           <p className="text-slate-500 mb-10 font-medium italic">Neural-Powered Logistics Control</p>
           
-          <button 
-            onClick={handleLogin}
-            className="w-full h-16 bg-slate-900 text-white rounded-2xl flex items-center justify-center gap-4 font-bold hover:bg-slate-800 transition-all active:scale-95 shadow-xl shadow-slate-900/10 group"
-          >
-            <div className="bg-white p-1 rounded-full group-hover:scale-110 transition-transform">
-              <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" className="w-5 h-5" alt="Google" />
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div className="relative group">
+              <input 
+                type="text" 
+                name="name"
+                required
+                placeholder="Enter Command Name"
+                className="w-full h-16 px-6 bg-slate-50 border-2 border-slate-100 rounded-2xl font-bold text-slate-900 placeholder:text-slate-300 focus:border-indigo-500 focus:bg-white outline-none transition-all"
+              />
+              <div className="absolute top-1/2 right-6 -translate-y-1/2 opacity-20 group-focus-within:opacity-100 transition-opacity">
+                <Lock className="w-5 h-5 text-indigo-500" />
+              </div>
             </div>
-            Access Terminal
-          </button>
+            
+            <button 
+              type="submit"
+              className="w-full h-16 bg-slate-900 text-white rounded-2xl flex items-center justify-center gap-4 font-bold hover:bg-slate-800 transition-all active:scale-95 shadow-xl shadow-slate-900/10 group"
+            >
+              Initialize Node
+            </button>
+          </form>
           
-          <div className="mt-10 flex items-center justify-center gap-1.5 opacity-60">
-            <Lock className="w-3 h-3 text-emerald-500" />
+          <div className="mt-8 flex items-center justify-center gap-1.5 opacity-60">
+            <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <p className="text-[10px] text-slate-400 font-black uppercase tracking-[0.2em]">
-              Protocol: 256-bit AES Cryptography
+              Dev Mode Enabled: Authorization Bypassed
             </p>
           </div>
         </div>
@@ -248,7 +297,7 @@ export default function App() {
   }
 
   return (
-    <Layout activeTab={activeTab} setActiveTab={setActiveTab}>
+    <Layout activeTab={activeTab} setActiveTab={setActiveTab} user={user} onLogout={handleLogout}>
       {activeTab === 'dashboard' && (
         <Dashboard products={products} transactions={transactions} />
       )}
