@@ -11,7 +11,7 @@ import {
 import { signInWithPopup, GoogleAuthProvider, onAuthStateChanged } from 'firebase/auth';
 import { db, auth, OperationType, handleFirestoreError } from './lib/firebase';
 import { Product, StockTransaction, InventoryAlert, PredictionData } from './types';
-import { predictDemand } from './lib/gemini';
+import { predictDemand } from './lib/ai';
 import Layout from './components/Layout';
 import Dashboard from './components/Dashboard';
 import InventoryList from './components/InventoryList';
